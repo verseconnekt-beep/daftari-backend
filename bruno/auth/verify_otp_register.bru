@@ -1,0 +1,26 @@
+meta {
+  name: Verify OTP Register
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{host}}/auth/verify-otp
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "phoneNumber": "254712345678",
+    "otp": "123456",
+    "type": "REGISTER"
+  }
+}
+
+script:post-response {
+  var body = res.getBody();
+  if (body.accessToken) {
+    bru.setVar("token", body.accessToken);
+  }
+}

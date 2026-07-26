@@ -1,0 +1,25 @@
+meta {
+  name: Login
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{host}}/auth/login
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "phoneNumber": "254712345678",
+    "password": "Password123"
+  }
+}
+
+script:post-response {
+  var body = res.getBody();
+  if (body.accessToken) {
+    bru.setVar("token", body.accessToken);
+  }
+}
