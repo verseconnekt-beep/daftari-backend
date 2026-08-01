@@ -8,6 +8,6 @@ import lombok.Data;
 public class AuthResponseDto {
     private String accessToken;
     private String tokenType;
-    private String phoneNumber;
+    private String email;
     private Boolean verified;
 }

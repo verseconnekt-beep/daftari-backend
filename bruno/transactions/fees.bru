@@ -1,0 +1,14 @@
+meta {
+  name: Fees
+  type: http
+  seq: 17
+}
+
+get {
+  url: {{host}}/transactions/fees
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}

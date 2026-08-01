@@ -1,0 +1,14 @@
+meta {
+  name: Summary
+  type: http
+  seq: 13
+}
+
+get {
+  url: {{host}}/transactions/summary
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}

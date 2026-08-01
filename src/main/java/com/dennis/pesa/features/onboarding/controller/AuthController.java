@@ -41,6 +41,11 @@ public class AuthController {
         return ResponseEntity.ok(authService.verifyOtp(dto));
     }
 
+    @PostMapping("/set-password")
+    public ResponseEntity<AuthResponseDto> setPassword(@Valid @RequestBody SetPasswordRequestDto dto) {
+        return ResponseEntity.ok(authService.setPassword(dto));
+    }
+
     @PostMapping("/reset-password")
     public ResponseEntity<MessageResponseDto> resetPassword(@Valid @RequestBody ResetPasswordRequestDto dto) {
         return ResponseEntity.ok(authService.resetPassword(dto));

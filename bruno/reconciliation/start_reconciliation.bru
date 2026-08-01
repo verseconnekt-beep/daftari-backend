@@ -1,0 +1,30 @@
+meta {
+  name: Start Reconciliation
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{host}}/reconciliation/start
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+body:json {
+  {
+    "accountType": "MPESA",
+    "statementDate": "2026-07-30",
+    "statementBalance": 25000.00
+  }
+}
+
+script:post-response {
+  var body = res.getBody();
+  if (body.id) {
+    bru.setVar("reconciliationId", body.id);
+  }
+}

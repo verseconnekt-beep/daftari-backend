@@ -8,6 +8,7 @@ import lombok.Data;
 public class VerifyOtpResponseDto {
     private String nextStep;
     private String message;
+    private String registrationToken;
     private String resetToken;
     private String accessToken;
     private String tokenType;

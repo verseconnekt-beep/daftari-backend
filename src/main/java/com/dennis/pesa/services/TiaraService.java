@@ -47,7 +47,7 @@ public class TiaraService {
 
         log.info("Calling Tiara Connect API [number={}, sender={}]", phoneNumber, senderId);
 
-        TiaraConnectSmsResponse response = tiaraConnectClient.sendSms(apiKey, request);
+        TiaraConnectSmsResponse response = tiaraConnectClient.sendSms("Bearer " + apiKey, request);
 
         log.info("Tiara Connect response [status={}, statusCode={}, msgId={}, cost={}]",
                 response.getStatus(), response.getStatusCode(), response.getMsgId(), response.getCost());

@@ -1,0 +1,14 @@
+meta {
+  name: Delete Transaction
+  type: http
+  seq: 5
+}
+
+delete {
+  url: {{host}}/transactions/{{transactionId}}
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}

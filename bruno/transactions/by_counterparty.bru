@@ -1,0 +1,14 @@
+meta {
+  name: By Counterparty
+  type: http
+  seq: 15
+}
+
+get {
+  url: {{host}}/transactions/by-counterparty?limit=10
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}

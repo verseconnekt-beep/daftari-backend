@@ -1,0 +1,21 @@
+meta {
+  name: Bulk Confirm
+  type: http
+  seq: 9
+}
+
+patch {
+  url: {{host}}/transactions/bulk-confirm
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+body:json {
+  {
+    "transactionIds": [{{transactionId}}]
+  }
+}

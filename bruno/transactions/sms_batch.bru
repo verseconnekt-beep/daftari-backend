@@ -1,0 +1,38 @@
+meta {
+  name: SMS Batch
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{host}}/transactions/sms/batch
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+body:json {
+  {
+    "transactions": [
+      {
+        "paymentMethod": "MPESA",
+        "rawMessage": "AAA111 Confirmed. Ksh 1800 received",
+        "fallbackType": "INCOME",
+        "fallbackAmount": 1800.00,
+        "fallbackCounterparty": "Customer A",
+        "fallbackMpesaCode": "AAA111"
+      },
+      {
+        "paymentMethod": "BANK",
+        "rawMessage": "Bank debit Ksh 400",
+        "fallbackType": "EXPENSE",
+        "fallbackAmount": 400.00,
+        "fallbackFee": 20.00,
+        "fallbackCounterparty": "Bank Transfer"
+      }
+    ]
+  }
+}

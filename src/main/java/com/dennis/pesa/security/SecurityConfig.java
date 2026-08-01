@@ -14,6 +14,11 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.AccessDeniedHandler;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.CorsConfigurationSource;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+
+import java.util.List;
 
 @Configuration
 @EnableWebSecurity
@@ -40,6 +45,7 @@ public class SecurityConfig {
                                 "/api/auth/forgot-password",
                                 "/api/auth/resend-otp",
                                 "/api/auth/verify-otp",
+                                "/api/auth/set-password",
                                 "/api/auth/reset-password",
                                 "/swagger-ui**",
                                 "/swagger-ui/**",
@@ -53,29 +59,6 @@ public class SecurityConfig {
                                 "/api/category",
                                 "/api/handleCallback"
                         ).permitAll()
-                        .requestMatchers(
-                                "/api/property/propertyId={propertyId}/features/featureName={featureName}", //delete feature
-                                "/api/payment/initialize", //init payments
-                                "/api/payment/partnerTransactionID={partnerTransactionID}/status", //check payment status
-                                //create a new property
-                                "/api/property/propertyId={propertyId}/update", //update property details
-                                //"property/userId={userId}",
-                                //"/api/property/propertyId={propertyId}/image",
-                                "/api/property/propertyId={propertyId}"
-                        ).hasAnyAuthority("VERIFIED USER","ADMIN")
-                        .requestMatchers(
-                                "/api/property/propertyId={propertyId}/approve",
-                                "/api/property/propertyId={propertyId}/disapprove",
-                                "/api/property/unpaid",
-                                "/api/settings",
-                                "/api/category/create",
-                                "/api/settings/getInfo",
-                                "/api/profile/getAll",
-                                "/api/profile/userId={userId}/refute",
-                                "/api/profile/userId={userId}/verify",
-                                "/api/profile/unverified",
-                                "/api/role/userId={userId}/update"
-                        ).hasAuthority("ADMIN")
                         .anyRequest().authenticated()
                 )
                 .exceptionHandling((exceptions) -> exceptions
@@ -90,9 +73,20 @@ public class SecurityConfig {
         return http.build();
     }
 
-    private static final String[] AUTH_WHITELIST = {
-            "/api/v1/auth/**"
-    };
+    @Bean
+    public CorsConfigurationSource corsConfigurationSource() {
+        CorsConfiguration config = new CorsConfiguration();
+        config.setAllowedOriginPatterns(List.of("http://localhost:5173", "http://localhost:5174", "http://localhost:3000", "https://shulesoft.kassotech.com", "https://dev.kassotech.com")); // Allows all origins
+        config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS", "PATCH"));
+        config.setAllowedHeaders(List.of("*"));
+        config.setExposedHeaders(List.of("Authorization", "Content-Type"));
+        config.setAllowCredentials(true);
+        config.setMaxAge(3600L);
+
+        UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+        source.registerCorsConfiguration("/**", config);
+        return source;
+    }
 
     @Bean
     public AuthenticationManager authenticationManager(

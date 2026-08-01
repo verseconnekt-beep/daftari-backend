@@ -1,10 +1,12 @@
-meta {
-  name: pesa
-  type: collection
+auth {
+  mode: bearer
 }
 
-docs {
-  # Pesa API Collection
-
-  Authentication APIs using phone numbers and Tiara Connect OTP messaging.
+auth:bearer {
+  token: {{token}}
 }
+
+vars:pre-request {
+  token:
+}
+

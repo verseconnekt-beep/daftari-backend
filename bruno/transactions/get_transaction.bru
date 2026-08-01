@@ -1,0 +1,14 @@
+meta {
+  name: Get Transaction
+  type: http
+  seq: 7
+}
+
+get {
+  url: {{host}}/transactions/{{transactionId}}
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}

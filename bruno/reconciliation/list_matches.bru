@@ -1,0 +1,14 @@
+meta {
+  name: List Matches
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{host}}/reconciliation/{{reconciliationId}}/matches
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}

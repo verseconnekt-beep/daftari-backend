@@ -15,7 +15,7 @@ public interface TiaraConnectClient {
 
     @PostExchange
     TiaraConnectSmsResponse sendSms(
-            @RequestHeader("api_key") String apiKey,
+            @RequestHeader("Authorization") String bearerToken,
             @RequestBody TiaraConnectSmsRequest request
     );
 }

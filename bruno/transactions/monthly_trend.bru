@@ -1,0 +1,14 @@
+meta {
+  name: Monthly Trend
+  type: http
+  seq: 16
+}
+
+get {
+  url: {{host}}/transactions/monthly-trend
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}

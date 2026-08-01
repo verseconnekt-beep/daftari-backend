@@ -12,15 +12,15 @@ post {
 
 body:json {
   {
-    "phoneNumber": "254712345678",
-    "otp": "123456",
+    "email": "ndungudennis250@gmail.com",
+    "otp": "618845",
     "type": "REGISTER"
   }
 }
 
 script:post-response {
   var body = res.getBody();
-  if (body.accessToken) {
-    bru.setVar("token", body.accessToken);
+  if (body.registrationToken) {
+    bru.setVar("registrationToken", body.registrationToken);
   }
 }

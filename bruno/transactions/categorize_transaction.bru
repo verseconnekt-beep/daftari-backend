@@ -1,0 +1,25 @@
+meta {
+  name: Categorize Transaction
+  type: http
+  seq: 8
+}
+
+patch {
+  url: {{host}}/transactions/{{transactionId}}/categorize
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+body:json {
+  {
+    "categoryId": {{categoryId}},
+    "alwaysUseRule": true,
+    "autoConfirmRule": true,
+    "keyword": "Market Supplier",
+    "matchType": "CONTAINS"
+  }
+}

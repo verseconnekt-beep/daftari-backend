@@ -1,0 +1,34 @@
+meta {
+  name: Split Transaction
+  type: http
+  seq: 11
+}
+
+post {
+  url: {{host}}/transactions/{{transactionId}}/split
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+body:json {
+  {
+    "splits": [
+      {
+        "amount": 700.00,
+        "categoryId": {{categoryId}},
+        "notes": "Sale portion",
+        "counterparty": "Customer Split"
+      },
+      {
+        "amount": 500.00,
+        "categoryId": {{categoryId}},
+        "notes": "Debt repayment portion",
+        "counterparty": "Customer Split"
+      }
+    ]
+  }
+}

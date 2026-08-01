@@ -1,0 +1,31 @@
+meta {
+  name: Create Rule
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{host}}/rules
+  body: json
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}
+
+body:json {
+  {
+    "keyword": "Kenya Power",
+    "categoryId": {{categoryId}},
+    "autoConfirm": true,
+    "matchType": "CONTAINS"
+  }
+}
+
+script:post-response {
+  var body = res.getBody();
+  if (body.id) {
+    bru.setVar("ruleId", body.id);
+  }
+}

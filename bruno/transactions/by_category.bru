@@ -1,0 +1,14 @@
+meta {
+  name: By Category
+  type: http
+  seq: 14
+}
+
+get {
+  url: {{host}}/transactions/by-category
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}

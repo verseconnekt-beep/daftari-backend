@@ -1,0 +1,14 @@
+meta {
+  name: List Pending
+  type: http
+  seq: 10
+}
+
+get {
+  url: {{host}}/transactions/pending
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{token}}
+}

@@ -6,5 +6,10 @@ meta {
 docs {
   # Authentication
 
-  Phone-based authentication using numeric OTP sent through Tiara Connect.
+  Email-based authentication using verification code sent through SMTP.
+
+  Registration flow:
+  1. Register with email + business info
+  2. Verify OTP
+  3. Set password (returns same token payload as login)
 }
