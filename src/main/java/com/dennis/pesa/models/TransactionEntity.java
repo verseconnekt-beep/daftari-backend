@@ -68,6 +68,10 @@ public class TransactionEntity {
     @JoinColumn(name = "parent_split_id")
     private TransactionEntity parentSplit;
 
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "raw_sms_log_id")
+    private RawSmsLog rawSmsLog;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 

@@ -5,7 +5,7 @@ meta {
 }
 
 post {
-  url: {{host}}/transactions/sms/batch
+  url: {{host}}/v1/sms/ingest/batch
   body: json
   auth: bearer
 }
@@ -16,22 +16,17 @@ auth:bearer {
 
 body:json {
   {
-    "transactions": [
+    "messages": [
       {
-        "paymentMethod": "MPESA",
+        "sender": "MPESA",
         "rawMessage": "AAA111 Confirmed. Ksh 1800 received",
-        "fallbackType": "INCOME",
-        "fallbackAmount": 1800.00,
-        "fallbackCounterparty": "Customer A",
-        "fallbackMpesaCode": "AAA111"
+        "rawText": "AAA111 Confirmed. You have received Ksh 1,800.00 from Customer A 0712345678 on 1/8/26 at 4:15 PM. New M-Pesa balance is Ksh 5,000.00. Transaction cost, Ksh 0.00.",
+        "receivedAt": "2026-08-01T16:15:00Z"
       },
       {
-        "paymentMethod": "BANK",
-        "rawMessage": "Bank debit Ksh 400",
-        "fallbackType": "EXPENSE",
-        "fallbackAmount": 400.00,
-        "fallbackFee": 20.00,
-        "fallbackCounterparty": "Bank Transfer"
+        "sender": "MPESA",
+        "rawText": "AAA112 Confirmed. Ksh1,200.00 paid to Kenya Power. on 1/8/26 at 2:30 PM. Transaction cost, Ksh 15.00.",
+        "receivedAt": "2026-08-01T14:30:00Z"
       }
     ]
   }

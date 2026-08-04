@@ -4,8 +4,8 @@ All endpoints below are under `/api` and require Bearer auth unless marked as au
 
 ## SMS Ingestion
 
-- `POST /transactions/sms` - ingest one parsed SMS payload
-- `POST /transactions/sms/batch` - ingest many parsed SMS payloads
+- `POST /v1/sms/ingest` - ingest one raw SMS payload
+- `POST /v1/sms/ingest/batch` - ingest many raw SMS payloads
 
 ## Manual Transactions
 

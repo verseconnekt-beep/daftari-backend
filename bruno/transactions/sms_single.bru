@@ -5,7 +5,7 @@ meta {
 }
 
 post {
-  url: {{host}}/transactions/sms
+  url: {{host}}/v1/sms/ingest
   body: json
   auth: bearer
 }
@@ -16,12 +16,8 @@ auth:bearer {
 
 body:json {
   {
-    "paymentMethod": "MPESA",
-    "rawMessage": "QWE123 Confirmed. Ksh 2500 received from Jane Doe",
-    "fallbackType": "INCOME",
-    "fallbackAmount": 2500.00,
-    "fallbackFee": 0.00,
-    "fallbackCounterparty": "Jane Doe",
-    "fallbackMpesaCode": "QWE123"
+    "sender": "MPESA",
+    "rawText": "QAB12C34DE Confirmed. You have received Ksh 2,500.00 from JOHN DOE 0712345678 on 1/8/26 at 4:15 PM. New M-Pesa balance is Ksh 12,450.00. Transaction cost, Ksh 0.00.",
+    "receivedAt": "2026-08-01T16:15:00Z"
   }
 }

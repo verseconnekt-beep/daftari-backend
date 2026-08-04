@@ -24,16 +24,6 @@ public class TransactionController {
 
     private final TransactionService transactionService;
 
-    @PostMapping("/sms")
-    public ResponseEntity<TransactionResponseDto> createFromSms(@Valid @RequestBody SmsTransactionRequestDto dto) {
-        return ResponseEntity.ok(transactionService.createFromSms(dto));
-    }
-
-    @PostMapping("/sms/batch")
-    public ResponseEntity<List<TransactionResponseDto>> createFromSmsBatch(@Valid @RequestBody SmsBatchRequestDto dto) {
-        return ResponseEntity.ok(transactionService.createFromSmsBatch(dto));
-    }
-
     @PostMapping
     public ResponseEntity<TransactionResponseDto> createManual(@Valid @RequestBody CreateTransactionRequestDto dto) {
         return ResponseEntity.ok(transactionService.createManual(dto));

@@ -30,7 +30,7 @@ public class ApiResponseAdvice implements ResponseBodyAdvice<Object> {
             ServerHttpResponse response
     ) {
         String path = request.getURI().getPath();
-        if (path.startsWith("/api/auth")) {
+        if (path.startsWith("/api/auth") || path.startsWith("/api/v1/sms")) {
             return body;
         }
 
