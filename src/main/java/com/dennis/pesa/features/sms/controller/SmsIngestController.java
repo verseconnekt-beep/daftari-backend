@@ -21,6 +21,7 @@ public class SmsIngestController {
         return ResponseEntity.ok(smsIngestionService.processSingleSms(request));
     }
 
+    //...
     @PostMapping("/ingest/batch")
     public ResponseEntity<SmsIngestEnvelope<List<SmsIngestData>>> ingestBatchSms(
             @Valid @RequestBody BatchSmsIngestRequest batchRequest
