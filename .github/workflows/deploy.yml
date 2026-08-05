@@ -38,6 +38,28 @@ jobs:
           DIR: /home/pipeline/releases/daftari
           JAR_PATH: ./target/daftari-0.0.1-SNAPSHOT.jar
           DEPLOY_SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+#        run: |
+#          mkdir -p ~/.ssh
+#          echo "$DEPLOY_SSH_PRIVATE_KEY" > ~/.ssh/id_rsa
+#          chmod 600 ~/.ssh/id_rsa
+#
+#          echo "Host *" > ~/.ssh/config
+#          echo "  StrictHostKeyChecking no" >> ~/.ssh/config
+#          echo "  UserKnownHostsFile /dev/null" >> ~/.ssh/config
+#
+#          # Create release directory if it doesn't exist
+#          ssh -i ~/.ssh/id_rsa $USER@$HOST mkdir -p $DIR
+#
+#          # Copy the JAR to the releases directory
+#          scp -i ~/.ssh/id_rsa $JAR_PATH $USER@$HOST:$DIR/daftari-${GITHUB_SHA}.jar
+#
+#          # echo progress
+#          echo "Deployed $JAR_PATH to $DIR/daftari-${GITHUB_SHA}.jar"
+#
+#          # Run the deploy.sh script on the server
+#          # Pass the GITHUB_SHA variable to the script
+#          ssh -i ~/.ssh/id_rsa $USER@$HOST 'bash -s' < ./deploy.sh ${GITHUB_SHA}
+
         run: |
           mkdir -p ~/.ssh
           echo "$DEPLOY_SSH_PRIVATE_KEY" > ~/.ssh/id_rsa
@@ -47,16 +69,19 @@ jobs:
           echo "  StrictHostKeyChecking no" >> ~/.ssh/config
           echo "  UserKnownHostsFile /dev/null" >> ~/.ssh/config         
 
-          # Create release directory if it doesn't exist
-          ssh -i ~/.ssh/id_rsa $USER@$HOST mkdir -p $DIR
+          # DEBUG: List all files in the target directory to verify the JAR name
+          echo "Checking target directory contents:"
+          ls -la ./target/
 
-          # Copy the JAR to the releases directory
-          scp -i ~/.ssh/id_rsa $JAR_PATH $USER@$HOST:$DIR/daftari-${GITHUB_SHA}.jar 
+          # Create release directory
+          ssh -v -i ~/.ssh/id_rsa $USER@$HOST mkdir -p $DIR
 
+          # Copy the JAR (Added -v to print exact SCP errors)
+          scp -v -i ~/.ssh/id_rsa $JAR_PATH $USER@$HOST:$DIR/daftari-${GITHUB_SHA}.jar 
+          
           # echo progress
           echo "Deployed $JAR_PATH to $DIR/daftari-${GITHUB_SHA}.jar"
 
-          # Run the deploy.sh script on the server
-          # Pass the GITHUB_SHA variable to the script
+          # Run the deploy.sh script
           ssh -i ~/.ssh/id_rsa $USER@$HOST 'bash -s' < ./deploy.sh ${GITHUB_SHA}
       
