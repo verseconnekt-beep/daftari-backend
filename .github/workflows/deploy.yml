@@ -74,7 +74,15 @@ jobs:
           ls -la ./target/
 
           # Create release directory
-          ssh -v -i ~/.ssh/id_rsa $USER@$HOST mkdir -p $DIR
+          ssh -v -i ~/.ssh/id_rsa $USER@$HOST "
+          set -x
+          whoami
+          id
+          ls -ld /home
+          ls -ld /home/pipeline
+          ls -ld /home/pipeline/releases
+          mkdir -pv $DIR
+          "
 
           # Copy the JAR (Added -v to print exact SCP errors)
           scp -v -i ~/.ssh/id_rsa $JAR_PATH $USER@$HOST:$DIR/daftari-${GITHUB_SHA}.jar 
