@@ -36,7 +36,7 @@ jobs:
           USER: ${{ secrets.SERVER_USER }}
           HOST: ${{ secrets.SERVER_HOST }}
           DIR: /home/pipeline/releases/daftari
-          JAR_PATH: ./target/pesa-0.0.1-SNAPSHOT.jar
+          JAR_PATH: ./target/daftari-0.0.1-SNAPSHOT.jar
           DEPLOY_SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
         run: |
           mkdir -p ~/.ssh
