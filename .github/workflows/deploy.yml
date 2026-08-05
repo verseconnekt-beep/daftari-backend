@@ -58,4 +58,7 @@ jobs:
 
           # Run the deploy.sh script on the server
           # Pass the GITHUB_SHA variable to the script
-          ssh -i ~/.ssh/id_rsa $USER@$HOST 'bash -s' < ./deploy.sh ${GITHUB_SHA}
+          # ssh -i ~/.ssh/id_rsa $USER@$HOST 'bash -s' < ./deploy.sh ${GITHUB_SHA}
+          # Run the deploy.sh script on the server
+          # Pass the GITHUB_SHA variable to the script
+          ssh -i ~/.ssh/id_rsa $USER@$HOST "GITHUB_SHA=${GITHUB_SHA} bash -s" < ./deploy.sh
