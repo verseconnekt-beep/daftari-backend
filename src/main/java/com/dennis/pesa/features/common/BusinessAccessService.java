@@ -5,11 +5,13 @@ import com.dennis.pesa.models.UserEntity;
 import com.dennis.pesa.repository.BusinessRepository;
 import com.dennis.pesa.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 
 @Service
+@Slf4j
 @RequiredArgsConstructor
 public class BusinessAccessService {
 
@@ -19,16 +21,21 @@ public class BusinessAccessService {
     public UserEntity requireCurrentUser() {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         if (authentication == null || authentication.getName() == null || authentication.getName().isBlank()) {
+            log.warn("Unauthenticated request in BusinessAccessService.requireCurrentUser");
             throw new IllegalArgumentException("Unauthenticated request");
         }
 
-        return userRepository.findByEmail(authentication.getName())
+        UserEntity user = userRepository.findByEmail(authentication.getName())
                 .orElseThrow(() -> new IllegalArgumentException("Authenticated user not found"));
+        log.debug("Resolved current user: userId={}, email={}", user.getId(), user.getEmail());
+        return user;
     }
 
     public Business requireCurrentBusiness() {
         UserEntity user = requireCurrentUser();
-        return businessRepository.findFirstByOwnerIdOrderByIdAsc(user.getId())
+        Business business = businessRepository.findFirstByOwnerIdOrderByIdAsc(user.getId())
                 .orElseThrow(() -> new IllegalArgumentException("No business found for current user"));
+        log.debug("Resolved current business: businessId={}, ownerId={}", business.getId(), user.getId());
+        return business;
     }
 }

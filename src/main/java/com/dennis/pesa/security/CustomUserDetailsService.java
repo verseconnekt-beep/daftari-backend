@@ -5,6 +5,7 @@ import com.dennis.pesa.exceptions.NotFoundException;
 import com.dennis.pesa.models.Roles;
 import com.dennis.pesa.models.UserEntity;
 import com.dennis.pesa.repository.UserRepository;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -19,6 +20,7 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 @Service
+@Slf4j
 public class CustomUserDetailsService implements UserDetailsService {
     @Autowired
     private UserRepository userRepository;
@@ -30,9 +32,11 @@ public class CustomUserDetailsService implements UserDetailsService {
 
     @Override
     public UserDetails loadUserByUsername(String username) throws UsernameNotFoundException {
+        log.debug("Loading user details by username/email: {}", username);
         UserEntity user = userRepository.findByEmail(username)
                 .orElseThrow(() -> new NotFoundException("User not found"));
 
+        log.debug("User details loaded: userId={}, rolesCount={}", user.getId(), user.getRoles() == null ? 0 : user.getRoles().size());
 
         return new User(user.getEmail(), user.getPassword() != null ? user.getPassword() : "", mapRolesToAuthorities(user.getRoles()));
     }

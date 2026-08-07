@@ -6,12 +6,14 @@ import com.dennis.pesa.models.enums.RuleMatchType;
 import com.dennis.pesa.models.enums.TransactionStatus;
 import com.dennis.pesa.repository.RuleRepository;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
 import java.util.Locale;
 
 @Service
+@Slf4j
 @RequiredArgsConstructor
 public class AutoCategorizationService {
 
@@ -20,8 +22,11 @@ public class AutoCategorizationService {
     public void apply(TransactionEntity transaction) {
         List<Rule> rules = ruleRepository.findByBusinessIdOrderByCreatedAtDesc(transaction.getBusiness().getId());
         String counterparty = normalize(transaction.getCounterparty());
+        log.debug("Auto-categorization started: businessId={}, rulesCount={}, counterparty={}",
+                transaction.getBusiness().getId(), rules.size(), counterparty);
         if (counterparty == null) {
             transaction.setStatus(TransactionStatus.PENDING);
+            log.debug("Auto-categorization skipped due to blank counterparty");
             return;
         }
 
@@ -31,11 +36,16 @@ public class AutoCategorizationService {
                 transaction.setStatus(Boolean.TRUE.equals(rule.getAutoConfirm())
                         ? TransactionStatus.CONFIRMED
                         : TransactionStatus.PENDING);
+                log.debug("Auto-categorization matched: ruleId={}, categoryId={}, resultingStatus={}",
+                        rule.getId(),
+                        rule.getCategory() == null ? null : rule.getCategory().getId(),
+                        transaction.getStatus());
                 return;
             }
         }
 
         transaction.setStatus(TransactionStatus.PENDING);
+        log.debug("Auto-categorization completed with no match; status set to PENDING");
     }
 
     private boolean matches(Rule rule, String counterparty) {

@@ -10,6 +10,7 @@ import com.dennis.pesa.repository.AccountRepository;
 import com.dennis.pesa.repository.BusinessRepository;
 import com.dennis.pesa.repository.CategoryRepository;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
@@ -18,6 +19,7 @@ import java.util.Locale;
 import java.util.Map;
 
 @Service
+@Slf4j
 @RequiredArgsConstructor
 public class BusinessBootstrapService {
 
@@ -27,12 +29,17 @@ public class BusinessBootstrapService {
 
     public void ensureDefaultBusinessSetup(UserEntity owner, String businessName, String businessType) {
         if (businessRepository.existsByOwnerId(owner.getId())) {
+            log.debug("Business bootstrap skipped: ownerId={} already has business", owner.getId());
             return;
         }
+
+        log.info("Business bootstrap started: ownerId={}, businessName={}, businessType={}",
+                owner.getId(), businessName, businessType);
 
         Business business = createBusiness(owner, businessName, businessType);
         Map<String, Account> accounts = seedDefaultAccounts(business);
         seedDefaultCategories(business, accounts);
+        log.info("Business bootstrap completed: businessId={}, ownerId={}", business.getId(), owner.getId());
     }
 
     private Business createBusiness(UserEntity owner, String businessName, String businessType) {

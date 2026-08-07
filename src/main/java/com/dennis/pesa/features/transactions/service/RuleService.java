@@ -9,12 +9,14 @@ import com.dennis.pesa.models.Rule;
 import com.dennis.pesa.repository.CategoryRepository;
 import com.dennis.pesa.repository.RuleRepository;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 
 @Service
+@Slf4j
 @RequiredArgsConstructor
 public class RuleService {
 
@@ -25,6 +27,8 @@ public class RuleService {
     @Transactional
     public RuleResponseDto create(RuleRequestDto dto) {
         Business business = businessAccessService.requireCurrentBusiness();
+        log.info("Rule creation requested: businessId={}, categoryId={}, keyword={}",
+                business.getId(), dto.getCategoryId(), dto.getKeyword());
         Category category = categoryRepository.findByIdAndBusinessId(dto.getCategoryId(), business.getId())
                 .orElseThrow(() -> new IllegalArgumentException("Category not found"));
 
@@ -35,30 +39,38 @@ public class RuleService {
         rule.setAutoConfirm(Boolean.TRUE.equals(dto.getAutoConfirm()));
         rule.setMatchType(dto.getMatchType());
 
-        return toDto(ruleRepository.save(rule));
+        Rule saved = ruleRepository.save(rule);
+        log.info("Rule created: ruleId={}, businessId={}", saved.getId(), business.getId());
+        return toDto(saved);
     }
 
     @Transactional(readOnly = true)
     public List<RuleResponseDto> list() {
         Business business = businessAccessService.requireCurrentBusiness();
+        log.debug("Rules list requested: businessId={}", business.getId());
         return ruleRepository.findByBusinessIdOrderByCreatedAtDesc(business.getId()).stream().map(this::toDto).toList();
     }
 
     @Transactional
     public void delete(Long id) {
         Business business = businessAccessService.requireCurrentBusiness();
+        log.info("Rule delete requested: businessId={}, ruleId={}", business.getId(), id);
         Rule rule = ruleRepository.findByIdAndBusinessId(id, business.getId())
                 .orElseThrow(() -> new IllegalArgumentException("Rule not found"));
         ruleRepository.delete(rule);
+        log.info("Rule deleted: ruleId={}, businessId={}", rule.getId(), business.getId());
     }
 
     @Transactional
     public void createOrUpdate(String keyword, Long categoryId, boolean autoConfirm, com.dennis.pesa.models.enums.RuleMatchType matchType) {
         if (keyword == null || keyword.isBlank()) {
+            log.debug("Rule createOrUpdate skipped due to blank keyword");
             return;
         }
 
         Business business = businessAccessService.requireCurrentBusiness();
+        log.debug("Rule createOrUpdate requested: businessId={}, categoryId={}, keyword={}, matchType={}",
+                business.getId(), categoryId, keyword, matchType);
         Category category = categoryRepository.findByIdAndBusinessId(categoryId, business.getId())
                 .orElseThrow(() -> new IllegalArgumentException("Category not found"));
 
@@ -77,7 +89,8 @@ public class RuleService {
         matched.setCategory(category);
         matched.setAutoConfirm(autoConfirm);
         matched.setMatchType(matchType);
-        ruleRepository.save(matched);
+        Rule saved = ruleRepository.save(matched);
+        log.debug("Rule createOrUpdate completed: ruleId={}, businessId={}", saved.getId(), business.getId());
     }
 
     private RuleResponseDto toDto(Rule rule) {

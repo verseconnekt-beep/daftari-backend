@@ -5,6 +5,7 @@ import com.dennis.pesa.config.MailSenderFactory;
 import jakarta.mail.MessagingException;
 import jakarta.mail.internet.MimeMessage;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.mail.MailException;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
@@ -15,6 +16,7 @@ import org.thymeleaf.context.Context;
 import java.util.Locale;
 
 @Service
+@Slf4j
 @RequiredArgsConstructor
 public class EmailService {
 
@@ -23,6 +25,7 @@ public class EmailService {
     private final EmailConfig emailConfig;
 
     public void sendOtpEmail(String email, String otp, int expiresInMinutes, String type) {
+        log.info("Sending OTP email: email={}, type={}, expiresInMinutes={}", email, type, expiresInMinutes);
         String subject = "REGISTER".equals(type)
                 ? "Verify your email address"
                 : "Reset your password";
@@ -40,6 +43,7 @@ public class EmailService {
 
         String html = templateEngine.process("verification-email", context);
         sendHtmlEmail(email, subject, html);
+        log.info("OTP email sent: email={}, type={}", email, type);
     }
 
     private void sendHtmlEmail(String to, String subject, String html) {
@@ -56,8 +60,10 @@ public class EmailService {
 
             sender.send(message);
         } catch (MailException ex) {
+            log.error("MailException while sending email: to={}, subject={}", to, subject, ex);
             throw new IllegalStateException("Failed to send verification email. Check SMTP host/port/credentials/TLS and sender address.", ex);
         } catch (MessagingException ex) {
+            log.error("MessagingException while preparing/sending email: to={}, subject={}", to, subject, ex);
             throw new IllegalStateException("Failed to send verification email", ex);
         }
     }

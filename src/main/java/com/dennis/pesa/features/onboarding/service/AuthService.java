@@ -10,6 +10,7 @@ import com.dennis.pesa.repository.VerificationRepository;
 import com.dennis.pesa.security.JWTGenerator;
 import com.dennis.pesa.services.EmailService;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
@@ -26,6 +27,7 @@ import java.util.Locale;
 import java.util.UUID;
 
 @Service
+@Slf4j
 @RequiredArgsConstructor
 public class AuthService {
     private static final int OTP_EXPIRY_MINUTES = 5;
@@ -43,6 +45,7 @@ public class AuthService {
     @Transactional
     public MessageResponseDto register(RegisterRequestDto dto) {
         String email = normalizeEmail(dto.getEmail());
+        log.info("Registration started: email={}", email);
 
         Roles role = roleRepository.findByName("VERIFIED USER")
                 .orElseGet(() -> {
@@ -54,6 +57,7 @@ public class AuthService {
         UserEntity user = userRepository.findByEmail(email).orElse(null);
 
         if (user != null && hasPassword(user)) {
+            log.warn("Registration blocked: email already registered={}", email);
             throw new IllegalArgumentException("Email is already registered");
         }
 
@@ -66,16 +70,19 @@ public class AuthService {
         user.setPassword(null);
         user.setVerified(Boolean.FALSE);
         userRepository.save(user);
+        log.debug("User upserted for registration: userId={}, email={}", user.getId(), user.getEmail());
 
         businessBootstrapService.ensureDefaultBusinessSetup(user, dto.getBusinessName(), dto.getBusinessType());
 
         createAndSendOtp(email, "REGISTER");
+        log.info("Registration OTP sent: email={}", email);
         return new MessageResponseDto("Registration started. Verification code sent to your email.");
     }
 
     @Transactional(readOnly = true)
     public AuthResponseDto login(LoginRequestDto dto) {
         String email = normalizeEmail(dto.getEmail());
+        log.info("Login attempt: email={}", email);
         UserEntity user = userRepository.findByEmail(email)
                 .orElseThrow(() -> new IllegalArgumentException("Invalid login credentials"));
 
@@ -91,6 +98,8 @@ public class AuthService {
                 new UsernamePasswordAuthenticationToken(email, dto.getPassword())
         );
 
+        log.info("Login successful: userId={}, email={}", user.getId(), email);
+
         return AuthResponseDto.builder()
                 .accessToken(jwtGenerator.generateToken(authentication))
                 .tokenType("Bearer")
@@ -102,6 +111,7 @@ public class AuthService {
     @Transactional
     public MessageResponseDto forgotPassword(ForgotPasswordRequestDto dto) {
         String email = normalizeEmail(dto.getEmail());
+        log.info("Forgot password requested: email={}", email);
         userRepository.findByEmail(email).ifPresent(u -> createAndSendOtp(email, "FORGOT_PASSWORD"));
         return new MessageResponseDto("If the email exists, a password reset verification code has been sent.");
     }
@@ -110,6 +120,7 @@ public class AuthService {
     public MessageResponseDto resendOtp(ResendOtpRequestDto dto) {
         String email = normalizeEmail(dto.getEmail());
         String type = dto.getType();
+        log.info("OTP resend requested: email={}, type={}", email, type);
 
         Verification existing = verificationRepository.findTopByEmailAndTypeOrderByCreatedAtDesc(email, type)
                 .orElseThrow(() -> new IllegalArgumentException("No pending verification found for this email and type"));
@@ -121,6 +132,7 @@ public class AuthService {
         verificationRepository.save(existing);
 
         emailService.sendOtpEmail(email, otp, OTP_EXPIRY_MINUTES, type);
+        log.info("OTP resent: email={}, type={}", email, type);
 
         return new MessageResponseDto("OTP resent successfully.");
     }
@@ -128,6 +140,7 @@ public class AuthService {
     @Transactional
     public VerifyOtpResponseDto verifyOtp(VerifyOtpRequestDto dto) {
         String email = normalizeEmail(dto.getEmail());
+        log.info("OTP verification requested: email={}, type={}", email, dto.getType());
         Verification verification = verificationRepository
                 .findByEmailAndOtpAndExpiresAtAfter(email, dto.getOtp(), Instant.now())
                 .filter(v -> dto.getType().equals(v.getType()))
@@ -144,6 +157,7 @@ public class AuthService {
             verification.setOtp("000000");
             verification.setExpiresAt(Instant.now().plus(RESET_TOKEN_EXPIRY_MINUTES, ChronoUnit.MINUTES));
             verificationRepository.save(verification);
+            log.info("Register OTP verified: email={}, nextStep=SET_PASSWORD", email);
 
             return VerifyOtpResponseDto.builder()
                     .nextStep("SET_PASSWORD")
@@ -157,6 +171,7 @@ public class AuthService {
         verification.setOtp("000000");
         verification.setExpiresAt(Instant.now().plus(RESET_TOKEN_EXPIRY_MINUTES, ChronoUnit.MINUTES));
         verificationRepository.save(verification);
+        log.info("Forgot password OTP verified: email={}, nextStep=RESET_PASSWORD", email);
 
         return VerifyOtpResponseDto.builder()
                 .nextStep("RESET_PASSWORD")
@@ -167,6 +182,7 @@ public class AuthService {
 
     @Transactional
     public AuthResponseDto setPassword(SetPasswordRequestDto dto) {
+        log.info("Set password requested for registration token");
         if (!dto.getPassword().equals(dto.getConfirmPassword())) {
             throw new IllegalArgumentException("Passwords do not match");
         }
@@ -183,6 +199,7 @@ public class AuthService {
         user.setVerified(Boolean.TRUE);
         userRepository.save(user);
         verificationRepository.deleteByEmailAndType(verification.getEmail(), "REGISTER");
+        log.info("Password set completed: userId={}, email={}", user.getId(), user.getEmail());
 
         Authentication authentication = new UsernamePasswordAuthenticationToken(
                 user.getEmail(),
@@ -200,6 +217,7 @@ public class AuthService {
 
     @Transactional
     public MessageResponseDto resetPassword(ResetPasswordRequestDto dto) {
+        log.info("Reset password requested");
         if (!dto.getPassword().equals(dto.getConfirmPassword())) {
             throw new IllegalArgumentException("Passwords do not match");
         }
@@ -215,6 +233,7 @@ public class AuthService {
         user.setPassword(passwordEncoder.encode(dto.getPassword()));
         userRepository.save(user);
         verificationRepository.deleteByEmailAndType(verification.getEmail(), "FORGOT_PASSWORD");
+        log.info("Password reset completed: userId={}, email={}", user.getId(), user.getEmail());
 
         return new MessageResponseDto("Password reset successfully");
     }
@@ -231,6 +250,7 @@ public class AuthService {
         verificationRepository.save(verification);
 
         emailService.sendOtpEmail(email, otp, OTP_EXPIRY_MINUTES, type);
+        log.debug("OTP created and email dispatch requested: email={}, type={}", email, type);
     }
 
     private String normalizeEmail(String rawEmail) {

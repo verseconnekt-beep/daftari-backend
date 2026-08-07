@@ -11,6 +11,7 @@ import com.dennis.pesa.repository.CategoryRepository;
 import com.dennis.pesa.repository.TransactionRepository;
 import jakarta.persistence.criteria.Predicate;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
@@ -26,6 +27,7 @@ import java.time.format.DateTimeFormatter;
 import java.util.*;
 
 @Service
+@Slf4j
 @RequiredArgsConstructor
 public class TransactionService {
 
@@ -42,6 +44,8 @@ public class TransactionService {
     public TransactionResponseDto createFromSms(SmsTransactionRequestDto dto) {
         Business business = businessAccessService.requireCurrentBusiness();
         UserEntity user = businessAccessService.requireCurrentUser();
+        log.info("Create transaction from SMS started: businessId={}, userId={}, paymentMethod={}",
+                business.getId(), user.getId(), dto.getPaymentMethod());
 
         ParsedSmsTransaction parsed = smsParserResolver.resolve(dto.getPaymentMethod()).parse(dto);
         TransactionEntity transaction = new TransactionEntity();
@@ -66,15 +70,21 @@ public class TransactionService {
         auditLogService.log(business, user, "Transaction", saved.getId(), AuditAction.CREATE,
                 Map.of("source", "SMS", "status", saved.getStatus().name()));
 
+        log.info("Create transaction from SMS completed: transactionId={}, status={}",
+                saved.getId(), saved.getStatus());
+
         return toDto(saved);
     }
 
     @Transactional
     public List<TransactionResponseDto> createFromSmsBatch(SmsBatchRequestDto dto) {
+        int total = dto.getTransactions() == null ? 0 : dto.getTransactions().size();
+        log.info("Create transactions from SMS batch started: count={}", total);
         List<TransactionResponseDto> responses = new ArrayList<>();
         for (SmsTransactionRequestDto request : dto.getTransactions()) {
             responses.add(createFromSms(request));
         }
+        log.info("Create transactions from SMS batch completed: count={}", responses.size());
         return responses;
     }
 
@@ -82,6 +92,8 @@ public class TransactionService {
     public TransactionResponseDto createManual(CreateTransactionRequestDto dto) {
         Business business = businessAccessService.requireCurrentBusiness();
         UserEntity user = businessAccessService.requireCurrentUser();
+        log.info("Manual transaction creation started: businessId={}, userId={}, type={}, amount={}",
+                business.getId(), user.getId(), dto.getType(), dto.getAmount());
 
         TransactionEntity transaction = new TransactionEntity();
         transaction.setBusiness(business);
@@ -111,6 +123,8 @@ public class TransactionService {
         auditLogService.log(business, user, "Transaction", saved.getId(), AuditAction.CREATE,
                 Map.of("source", "MANUAL", "status", saved.getStatus().name()));
 
+        log.info("Manual transaction created: transactionId={}, status={}", saved.getId(), saved.getStatus());
+
         return toDto(saved);
     }
 
@@ -118,6 +132,8 @@ public class TransactionService {
     public TransactionResponseDto update(Long id, UpdateTransactionRequestDto dto) {
         Business business = businessAccessService.requireCurrentBusiness();
         UserEntity user = businessAccessService.requireCurrentUser();
+        log.info("Transaction update started: businessId={}, userId={}, transactionId={}",
+                business.getId(), user.getId(), id);
         TransactionEntity transaction = getBusinessTransaction(id, business.getId());
 
         Map<String, Object> changes = new HashMap<>();
@@ -168,6 +184,8 @@ public class TransactionService {
         }
 
         auditLogService.log(business, user, "Transaction", saved.getId(), AuditAction.UPDATE, changes);
+        log.info("Transaction updated: transactionId={}, changedFields={}, status={}",
+                saved.getId(), changes.keySet(), saved.getStatus());
         return toDto(saved);
     }
 
@@ -175,6 +193,8 @@ public class TransactionService {
     public MessageResponseDto delete(Long id) {
         Business business = businessAccessService.requireCurrentBusiness();
         UserEntity user = businessAccessService.requireCurrentUser();
+        log.info("Transaction delete started: businessId={}, userId={}, transactionId={}",
+                business.getId(), user.getId(), id);
         TransactionEntity transaction = getBusinessTransaction(id, business.getId());
 
         auditLogService.log(
@@ -191,6 +211,7 @@ public class TransactionService {
         );
 
         transactionRepository.delete(transaction);
+        log.info("Transaction deleted: transactionId={}", transaction.getId());
         return new MessageResponseDto("Transaction deleted successfully");
     }
 
@@ -207,6 +228,8 @@ public class TransactionService {
             String counterparty
     ) {
         Business business = businessAccessService.requireCurrentBusiness();
+        log.debug("Transaction list requested: businessId={}, page={}, size={}, type={}, categoryId={}, status={}, paymentMethod={}",
+                business.getId(), page, size, type, categoryId, status, paymentMethod);
         Pageable pageable = PageRequest.of(page, size);
 
         Specification<TransactionEntity> spec = (root, query, cb) -> {
@@ -245,12 +268,15 @@ public class TransactionService {
     @Transactional(readOnly = true)
     public TransactionResponseDto getById(Long id) {
         Business business = businessAccessService.requireCurrentBusiness();
+        log.debug("Transaction getById requested: businessId={}, transactionId={}", business.getId(), id);
         return toDto(getBusinessTransaction(id, business.getId()));
     }
 
     @Transactional
     public TransactionResponseDto categorize(Long id, CategorizeTransactionRequestDto dto) {
         Business business = businessAccessService.requireCurrentBusiness();
+        log.info("Transaction categorization started: businessId={}, transactionId={}, categoryId={}",
+                business.getId(), id, dto.getCategoryId());
         TransactionEntity transaction = getBusinessTransaction(id, business.getId());
         Category category = getBusinessCategory(dto.getCategoryId(), business.getId());
 
@@ -271,14 +297,17 @@ public class TransactionService {
                     Boolean.TRUE.equals(dto.getAutoConfirmRule()),
                     dto.getMatchType()
             );
+            log.debug("Categorization rule upserted from transaction: transactionId={}, keyword={}", saved.getId(), keyword);
         }
 
+        log.info("Transaction categorized: transactionId={}, status={}", saved.getId(), saved.getStatus());
         return toDto(saved);
     }
 
     @Transactional
     public MessageResponseDto bulkConfirm(BulkConfirmRequestDto dto) {
         Business business = businessAccessService.requireCurrentBusiness();
+        log.info("Bulk confirm started: businessId={}, requestedIds={}", business.getId(), dto.getTransactionIds().size());
         List<TransactionEntity> transactions = transactionRepository.findByIdInAndBusinessId(dto.getTransactionIds(), business.getId());
 
         int confirmedCount = 0;
@@ -291,12 +320,14 @@ public class TransactionService {
             }
         }
 
+        log.info("Bulk confirm completed: businessId={}, confirmedCount={}", business.getId(), confirmedCount);
         return new MessageResponseDto("Confirmed " + confirmedCount + " transaction(s)");
     }
 
     @Transactional(readOnly = true)
     public List<TransactionResponseDto> pending() {
         Business business = businessAccessService.requireCurrentBusiness();
+        log.debug("Pending transactions requested: businessId={}", business.getId());
         return transactionRepository
                 .findByBusinessIdAndStatusOrderByTransactionDateDesc(business.getId(), TransactionStatus.PENDING)
                 .stream()
@@ -307,6 +338,8 @@ public class TransactionService {
     @Transactional
     public List<TransactionResponseDto> split(Long parentId, SplitTransactionRequestDto dto) {
         Business business = businessAccessService.requireCurrentBusiness();
+        log.info("Transaction split started: businessId={}, parentId={}, splitCount={}",
+                business.getId(), parentId, dto.getSplits().size());
         TransactionEntity parent = getBusinessTransaction(parentId, business.getId());
 
         if (parent.getParentSplit() != null) {
@@ -347,12 +380,14 @@ public class TransactionService {
 
         parent.setStatus(TransactionStatus.SPLIT);
         transactionRepository.save(parent);
+        log.info("Transaction split completed: parentId={}, childrenCreated={}", parent.getId(), children.size());
         return children;
     }
 
     @Transactional(readOnly = true)
     public List<TransactionResponseDto> getSplits(Long parentId) {
         Business business = businessAccessService.requireCurrentBusiness();
+        log.debug("Split list requested: businessId={}, parentId={}", business.getId(), parentId);
         TransactionEntity parent = getBusinessTransaction(parentId, business.getId());
         return transactionRepository.findByParentSplitIdOrderByTransactionDateAsc(parent.getId())
                 .stream()
@@ -362,6 +397,7 @@ public class TransactionService {
 
     @Transactional(readOnly = true)
     public SummaryTotalsDto summary(Instant startDate, Instant endDate) {
+        log.debug("Summary requested: startDate={}, endDate={}", startDate, endDate);
         List<TransactionEntity> transactions = loadForPeriod(startDate, endDate);
         BigDecimal totalIn = transactions.stream()
                 .filter(t -> t.getType() == TransactionType.INCOME)
@@ -376,6 +412,7 @@ public class TransactionService {
 
     @Transactional(readOnly = true)
     public List<GroupAmountDto> byCategory(Instant startDate, Instant endDate) {
+        log.debug("By-category requested: startDate={}, endDate={}", startDate, endDate);
         List<TransactionEntity> transactions = loadForPeriod(startDate, endDate);
         Map<String, BigDecimal> grouped = new LinkedHashMap<>();
         for (TransactionEntity t : transactions) {
@@ -387,6 +424,7 @@ public class TransactionService {
 
     @Transactional(readOnly = true)
     public List<GroupAmountDto> byCounterparty(Instant startDate, Instant endDate, int limit) {
+        log.debug("By-counterparty requested: startDate={}, endDate={}, limit={}", startDate, endDate, limit);
         List<TransactionEntity> transactions = loadForPeriod(startDate, endDate);
         Map<String, BigDecimal> grouped = new HashMap<>();
         for (TransactionEntity t : transactions) {
@@ -402,6 +440,7 @@ public class TransactionService {
 
     @Transactional(readOnly = true)
     public List<MonthlyTrendDto> monthlyTrend(Instant startDate, Instant endDate) {
+        log.debug("Monthly trend requested: startDate={}, endDate={}", startDate, endDate);
         List<TransactionEntity> transactions = loadForPeriod(startDate, endDate);
         Map<String, BigDecimal> income = new TreeMap<>();
         Map<String, BigDecimal> expense = new TreeMap<>();
@@ -433,6 +472,7 @@ public class TransactionService {
 
     @Transactional(readOnly = true)
     public BigDecimal fees(Instant startDate, Instant endDate) {
+        log.debug("Fees requested: startDate={}, endDate={}", startDate, endDate);
         return loadForPeriod(startDate, endDate).stream()
                 .map(t -> t.getFee() == null ? BigDecimal.ZERO : t.getFee())
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
