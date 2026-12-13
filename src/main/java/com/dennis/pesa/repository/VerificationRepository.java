@@ -7,9 +7,9 @@ import java.time.Instant;
 import java.util.Optional;
 
 public interface VerificationRepository extends JpaRepository<Verification, Long> {
-    Optional<Verification> findByEmailAndOtpAndExpiresAtAfter(String email, String otp, Instant now);
+    Optional<Verification> findByPhoneNumberAndOtpAndExpiresAtAfter(String phoneNumber, String otp, Instant now);
     Optional<Verification> findByActionTokenAndExpiresAtAfter(String actionToken, Instant now);
-    Optional<Verification> findTopByEmailAndTypeOrderByCreatedAtDesc(String email, String type);
-    void deleteByEmailAndType(String email, String type);
-    void deleteByEmail(String email);
+    Optional<Verification> findTopByPhoneNumberAndTypeOrderByCreatedAtDesc(String phoneNumber, String type);
+    void deleteByPhoneNumberAndType(String phoneNumber, String type);
+    void deleteByPhoneNumber(String phoneNumber);
 }

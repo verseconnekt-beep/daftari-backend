@@ -15,8 +15,14 @@ public class UserEntity {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private int id;
 
-    @Column(nullable = false, unique = true, length = 255)
+    @Column(nullable = true, unique = true, length = 255)
     private String email;
+
+    @Column(name = "phone_number", nullable = false, unique = true, length = 20)
+    private String phoneNumber;
+
+    @Column(name = "payment_channel", nullable = false, length = 50)
+    private String paymentChannel;
 
     @JsonIgnore
     @Column(nullable = true)

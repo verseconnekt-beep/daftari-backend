@@ -25,9 +25,9 @@ public class BusinessAccessService {
             throw new IllegalArgumentException("Unauthenticated request");
         }
 
-        UserEntity user = userRepository.findByEmail(authentication.getName())
+        UserEntity user = userRepository.findByPhoneNumberOrEmail(authentication.getName(), authentication.getName())
                 .orElseThrow(() -> new IllegalArgumentException("Authenticated user not found"));
-        log.debug("Resolved current user: userId={}, email={}", user.getId(), user.getEmail());
+        log.debug("Resolved current user: userId={}, phoneNumber={}", user.getId(), user.getPhoneNumber());
         return user;
     }
 

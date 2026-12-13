@@ -1,14 +1,16 @@
 package com.dennis.pesa.features.onboarding.service;
 
 import com.dennis.pesa.features.onboarding.dto.*;
+import com.dennis.pesa.models.Business;
 import com.dennis.pesa.models.Roles;
 import com.dennis.pesa.models.UserEntity;
 import com.dennis.pesa.models.Verification;
+import com.dennis.pesa.repository.BusinessRepository;
 import com.dennis.pesa.repository.RoleRepository;
 import com.dennis.pesa.repository.UserRepository;
 import com.dennis.pesa.repository.VerificationRepository;
 import com.dennis.pesa.security.JWTGenerator;
-import com.dennis.pesa.services.EmailService;
+import com.dennis.pesa.services.TiaraService;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -25,27 +27,30 @@ import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
+import java.util.Set;
 
 @Service
 @Slf4j
 @RequiredArgsConstructor
 public class AuthService {
     private static final int OTP_EXPIRY_MINUTES = 5;
-    private static final int RESET_TOKEN_EXPIRY_MINUTES = 15;
+    private static final int ACTION_TOKEN_EXPIRY_MINUTES = 15;
 
     private final UserRepository userRepository;
+    private final BusinessRepository businessRepository;
     private final RoleRepository roleRepository;
     private final VerificationRepository verificationRepository;
     private final PasswordEncoder passwordEncoder;
     private final AuthenticationManager authenticationManager;
     private final JWTGenerator jwtGenerator;
-    private final EmailService emailService;
+    private final TiaraService tiaraService;
     private final BusinessBootstrapService businessBootstrapService;
 
     @Transactional
     public MessageResponseDto register(RegisterRequestDto dto) {
-        String email = normalizeEmail(dto.getEmail());
-        log.info("Registration started: email={}", email);
+        String phoneNumber = normalizePhone(dto.getPhoneNumber());
+        List<String> paymentChannels = normalizePaymentChannels(dto.getPaymentChannels());
+        log.info("Registration started: phoneNumber={}", phoneNumber);
 
         Roles role = roleRepository.findByName("VERIFIED USER")
                 .orElseGet(() -> {
@@ -54,76 +59,71 @@ public class AuthService {
                     return roleRepository.save(newRole);
                 });
 
-        UserEntity user = userRepository.findByEmail(email).orElse(null);
+        UserEntity user = userRepository.findByPhoneNumber(phoneNumber).orElse(null);
 
         if (user != null && hasPassword(user)) {
-            log.warn("Registration blocked: email already registered={}", email);
-            throw new IllegalArgumentException("Email is already registered");
+            throw new IllegalArgumentException("Phone number is already registered");
         }
 
         if (user == null) {
             user = new UserEntity();
-            user.setEmail(email);
+            user.setPhoneNumber(phoneNumber);
             user.setRoles(List.of(role));
         }
 
+        user.setEmail(phoneNumber);
+        user.setPaymentChannel(String.join(",", paymentChannels));
         user.setPassword(null);
         user.setVerified(Boolean.FALSE);
         userRepository.save(user);
-        log.debug("User upserted for registration: userId={}, email={}", user.getId(), user.getEmail());
 
-        businessBootstrapService.ensureDefaultBusinessSetup(user, dto.getBusinessName(), dto.getBusinessType());
+        businessBootstrapService.ensureDefaultBusinessSetup(user, dto.getBusinessName(), dto.getBusinessType(), paymentChannels);
+        createAndSendOtp(phoneNumber, "REGISTER");
 
-        createAndSendOtp(email, "REGISTER");
-        log.info("Registration OTP sent: email={}", email);
-        return new MessageResponseDto("Registration started. Verification code sent to your email.");
+        return new MessageResponseDto("Registration started. Verification code sent to your phone number.");
     }
 
     @Transactional(readOnly = true)
     public AuthResponseDto login(LoginRequestDto dto) {
-        String email = normalizeEmail(dto.getEmail());
-        log.info("Login attempt: email={}", email);
-        UserEntity user = userRepository.findByEmail(email)
+        String phoneNumber = normalizePhone(dto.getPhoneNumber());
+        UserEntity user = userRepository.findByPhoneNumber(phoneNumber)
                 .orElseThrow(() -> new IllegalArgumentException("Invalid login credentials"));
 
         if (!Boolean.TRUE.equals(user.getVerified())) {
             throw new IllegalArgumentException("Account is not verified. Verify OTP first.");
         }
 
-        if (user.getPassword() == null || user.getPassword().isBlank()) {
-            throw new IllegalArgumentException("Password not set. Verify your email and set your password first.");
+        if (!hasPassword(user)) {
+            throw new IllegalArgumentException("PIN not set. Verify phone number and set PIN first.");
         }
 
         Authentication authentication = authenticationManager.authenticate(
-                new UsernamePasswordAuthenticationToken(email, dto.getPassword())
+                new UsernamePasswordAuthenticationToken(phoneNumber, dto.getPin())
         );
-
-        log.info("Login successful: userId={}, email={}", user.getId(), email);
 
         return AuthResponseDto.builder()
                 .accessToken(jwtGenerator.generateToken(authentication))
                 .tokenType("Bearer")
-                .email(user.getEmail())
+                .phoneNumber(user.getPhoneNumber())
+                .paymentChannels(resolvePaymentChannels(user))
                 .verified(user.getVerified())
                 .build();
     }
 
     @Transactional
     public MessageResponseDto forgotPassword(ForgotPasswordRequestDto dto) {
-        String email = normalizeEmail(dto.getEmail());
-        log.info("Forgot password requested: email={}", email);
-        userRepository.findByEmail(email).ifPresent(u -> createAndSendOtp(email, "FORGOT_PASSWORD"));
-        return new MessageResponseDto("If the email exists, a password reset verification code has been sent.");
+        String phoneNumber = normalizePhone(dto.getPhoneNumber());
+        userRepository.findByPhoneNumber(phoneNumber).ifPresent(u -> createAndSendOtp(phoneNumber, "FORGOT_PASSWORD"));
+        return new MessageResponseDto("If the phone number exists, a password reset verification code has been sent.");
     }
 
     @Transactional
     public MessageResponseDto resendOtp(ResendOtpRequestDto dto) {
-        String email = normalizeEmail(dto.getEmail());
+        String phoneNumber = normalizePhone(dto.getPhoneNumber());
         String type = dto.getType();
-        log.info("OTP resend requested: email={}, type={}", email, type);
 
-        Verification existing = verificationRepository.findTopByEmailAndTypeOrderByCreatedAtDesc(email, type)
-                .orElseThrow(() -> new IllegalArgumentException("No pending verification found for this email and type"));
+        Verification existing = verificationRepository.findTopByPhoneNumberAndTypeOrderByCreatedAtDesc(phoneNumber, type)
+                .orElseThrow(() -> new IllegalArgumentException("No pending verification found for this phone number and type"));
 
         String otp = generateOtp();
         existing.setOtp(otp);
@@ -131,23 +131,25 @@ public class AuthService {
         existing.setExpiresAt(Instant.now().plus(OTP_EXPIRY_MINUTES, ChronoUnit.MINUTES));
         verificationRepository.save(existing);
 
-        emailService.sendOtpEmail(email, otp, OTP_EXPIRY_MINUTES, type);
-        log.info("OTP resent: email={}, type={}", email, type);
+        if ("FORGOT_PASSWORD".equals(type)) {
+            tiaraService.sendPasswordResetOtp(phoneNumber, otp, OTP_EXPIRY_MINUTES);
+        } else {
+            tiaraService.sendOtp(phoneNumber, otp, OTP_EXPIRY_MINUTES);
+        }
 
         return new MessageResponseDto("OTP resent successfully.");
     }
 
     @Transactional
     public VerifyOtpResponseDto verifyOtp(VerifyOtpRequestDto dto) {
-        String email = normalizeEmail(dto.getEmail());
-        log.info("OTP verification requested: email={}, type={}", email, dto.getType());
+        String phoneNumber = normalizePhone(dto.getPhoneNumber());
         Verification verification = verificationRepository
-                .findByEmailAndOtpAndExpiresAtAfter(email, dto.getOtp(), Instant.now())
+                .findByPhoneNumberAndOtpAndExpiresAtAfter(phoneNumber, dto.getOtp(), Instant.now())
                 .filter(v -> dto.getType().equals(v.getType()))
                 .orElseThrow(() -> new IllegalArgumentException("Invalid or expired OTP"));
 
         if ("REGISTER".equals(verification.getType())) {
-            UserEntity user = userRepository.findByEmail(email)
+            UserEntity user = userRepository.findByPhoneNumber(phoneNumber)
                     .orElseThrow(() -> new IllegalArgumentException("User not found"));
             user.setVerified(Boolean.TRUE);
             userRepository.save(user);
@@ -155,13 +157,12 @@ public class AuthService {
             String registrationToken = UUID.randomUUID().toString();
             verification.setActionToken(registrationToken);
             verification.setOtp("000000");
-            verification.setExpiresAt(Instant.now().plus(RESET_TOKEN_EXPIRY_MINUTES, ChronoUnit.MINUTES));
+            verification.setExpiresAt(Instant.now().plus(ACTION_TOKEN_EXPIRY_MINUTES, ChronoUnit.MINUTES));
             verificationRepository.save(verification);
-            log.info("Register OTP verified: email={}, nextStep=SET_PASSWORD", email);
 
             return VerifyOtpResponseDto.builder()
                     .nextStep("SET_PASSWORD")
-                    .message("Email verified successfully. Set your password to continue.")
+                    .message("Phone number verified successfully. Set your PIN to continue.")
                     .registrationToken(registrationToken)
                     .build();
         }
@@ -169,22 +170,20 @@ public class AuthService {
         String resetToken = UUID.randomUUID().toString();
         verification.setActionToken(resetToken);
         verification.setOtp("000000");
-        verification.setExpiresAt(Instant.now().plus(RESET_TOKEN_EXPIRY_MINUTES, ChronoUnit.MINUTES));
+        verification.setExpiresAt(Instant.now().plus(ACTION_TOKEN_EXPIRY_MINUTES, ChronoUnit.MINUTES));
         verificationRepository.save(verification);
-        log.info("Forgot password OTP verified: email={}, nextStep=RESET_PASSWORD", email);
 
         return VerifyOtpResponseDto.builder()
                 .nextStep("RESET_PASSWORD")
-                .message("OTP verified. Use reset token to set new password.")
+                .message("OTP verified. Use reset token to set new PIN.")
                 .resetToken(resetToken)
                 .build();
     }
 
     @Transactional
     public AuthResponseDto setPassword(SetPasswordRequestDto dto) {
-        log.info("Set password requested for registration token");
-        if (!dto.getPassword().equals(dto.getConfirmPassword())) {
-            throw new IllegalArgumentException("Passwords do not match");
+        if (!dto.getPin().equals(dto.getConfirmPin())) {
+            throw new IllegalArgumentException("PINs do not match");
         }
 
         Verification verification = verificationRepository
@@ -192,17 +191,16 @@ public class AuthService {
                 .filter(v -> "REGISTER".equals(v.getType()))
                 .orElseThrow(() -> new IllegalArgumentException("Invalid or expired registration token"));
 
-        UserEntity user = userRepository.findByEmail(verification.getEmail())
+        UserEntity user = userRepository.findByPhoneNumber(verification.getPhoneNumber())
                 .orElseThrow(() -> new IllegalArgumentException("User not found"));
 
-        user.setPassword(passwordEncoder.encode(dto.getPassword()));
+        user.setPassword(passwordEncoder.encode(dto.getPin()));
         user.setVerified(Boolean.TRUE);
         userRepository.save(user);
-        verificationRepository.deleteByEmailAndType(verification.getEmail(), "REGISTER");
-        log.info("Password set completed: userId={}, email={}", user.getId(), user.getEmail());
+        verificationRepository.deleteByPhoneNumberAndType(verification.getPhoneNumber(), "REGISTER");
 
         Authentication authentication = new UsernamePasswordAuthenticationToken(
-                user.getEmail(),
+                user.getPhoneNumber(),
                 null,
                 user.getRoles().stream().map(r -> new SimpleGrantedAuthority(r.getName())).toList()
         );
@@ -210,16 +208,16 @@ public class AuthService {
         return AuthResponseDto.builder()
                 .accessToken(jwtGenerator.generateToken(authentication))
                 .tokenType("Bearer")
-                .email(user.getEmail())
+                .phoneNumber(user.getPhoneNumber())
+                .paymentChannels(resolvePaymentChannels(user))
                 .verified(user.getVerified())
                 .build();
     }
 
     @Transactional
     public MessageResponseDto resetPassword(ResetPasswordRequestDto dto) {
-        log.info("Reset password requested");
-        if (!dto.getPassword().equals(dto.getConfirmPassword())) {
-            throw new IllegalArgumentException("Passwords do not match");
+        if (!dto.getPin().equals(dto.getConfirmPin())) {
+            throw new IllegalArgumentException("PINs do not match");
         }
 
         Verification verification = verificationRepository
@@ -227,42 +225,97 @@ public class AuthService {
                 .filter(v -> "FORGOT_PASSWORD".equals(v.getType()))
                 .orElseThrow(() -> new IllegalArgumentException("Invalid or expired reset token"));
 
-        UserEntity user = userRepository.findByEmail(verification.getEmail())
+        UserEntity user = userRepository.findByPhoneNumber(verification.getPhoneNumber())
                 .orElseThrow(() -> new IllegalArgumentException("User not found"));
 
-        user.setPassword(passwordEncoder.encode(dto.getPassword()));
+        user.setPassword(passwordEncoder.encode(dto.getPin()));
         userRepository.save(user);
-        verificationRepository.deleteByEmailAndType(verification.getEmail(), "FORGOT_PASSWORD");
-        log.info("Password reset completed: userId={}, email={}", user.getId(), user.getEmail());
+        verificationRepository.deleteByPhoneNumberAndType(verification.getPhoneNumber(), "FORGOT_PASSWORD");
 
-        return new MessageResponseDto("Password reset successfully");
+        return new MessageResponseDto("PIN reset successfully");
     }
 
-    private void createAndSendOtp(String email, String type) {
-        verificationRepository.deleteByEmailAndType(email, type);
+    private void createAndSendOtp(String phoneNumber, String type) {
+        verificationRepository.deleteByPhoneNumberAndType(phoneNumber, type);
 
         String otp = generateOtp();
         Verification verification = new Verification();
-        verification.setEmail(email);
+        verification.setPhoneNumber(phoneNumber);
+        verification.setEmail(phoneNumber);
         verification.setType(type);
         verification.setOtp(otp);
         verification.setExpiresAt(Instant.now().plus(OTP_EXPIRY_MINUTES, ChronoUnit.MINUTES));
         verificationRepository.save(verification);
 
-        emailService.sendOtpEmail(email, otp, OTP_EXPIRY_MINUTES, type);
-        log.debug("OTP created and email dispatch requested: email={}, type={}", email, type);
+        if ("FORGOT_PASSWORD".equals(type)) {
+            tiaraService.sendPasswordResetOtp(phoneNumber, otp, OTP_EXPIRY_MINUTES);
+        } else {
+            tiaraService.sendOtp(phoneNumber, otp, OTP_EXPIRY_MINUTES);
+        }
     }
 
-    private String normalizeEmail(String rawEmail) {
-        if (rawEmail == null || rawEmail.isBlank()) {
-            throw new IllegalArgumentException("Email is required");
+    private String normalizePhone(String rawPhone) {
+        if (rawPhone == null || rawPhone.isBlank()) {
+            throw new IllegalArgumentException("Phone number is required");
+        }
+        String digits = rawPhone.replaceAll("\\D", "");
+        if (digits.length() < 9 || digits.length() > 15) {
+            throw new IllegalArgumentException("Phone number is invalid");
+        }
+        return digits;
+    }
+
+    private List<String> normalizePaymentChannels(List<String> rawPaymentChannels) {
+        if (rawPaymentChannels == null || rawPaymentChannels.isEmpty()) {
+            throw new IllegalArgumentException("At least one payment channel is required");
         }
 
-        String email = rawEmail.trim().toLowerCase(Locale.ROOT);
-        if (email.length() > 255 || !email.contains("@")) {
-            throw new IllegalArgumentException("Email is invalid");
+        List<String> normalized = rawPaymentChannels.stream()
+                .map(ch -> ch == null ? "" : ch.trim().toUpperCase(Locale.ROOT))
+                .filter(ch -> !ch.isBlank())
+                .distinct()
+                .toList();
+
+        if (normalized.isEmpty()) {
+            throw new IllegalArgumentException("At least one payment channel is required");
         }
-        return email;
+
+//        Set<String> allowed = Set.of("MPESA", "BANK_SMS", "CASH");
+//        if (!allowed.containsAll(normalized)) {
+//            throw new IllegalArgumentException("Payment channels must be from: MPESA, BANK_SMS, CASH");
+//        }
+        return normalized;
+    }
+
+    private List<String> resolvePaymentChannels(UserEntity user) {
+        return businessRepository.findFirstByOwnerIdOrderByIdAsc(user.getId())
+                .map(this::extractPaymentChannels)
+                .orElseGet(() -> parseChannelsFromUser(user.getPaymentChannel()));
+    }
+
+    private List<String> extractPaymentChannels(Business business) {
+        java.util.ArrayList<String> channels = new java.util.ArrayList<>();
+        if (Boolean.TRUE.equals(business.getMpesaEnabled())) {
+            channels.add("MPESA");
+        }
+        if (Boolean.TRUE.equals(business.getBankSmsEnabled())) {
+            channels.add("BANK_SMS");
+        }
+        if (Boolean.TRUE.equals(business.getCashEnabled())) {
+            channels.add("CASH");
+        }
+        return channels;
+    }
+
+    private List<String> parseChannelsFromUser(String value) {
+        if (value == null || value.isBlank()) {
+            return List.of();
+        }
+        return java.util.Arrays.stream(value.split(","))
+                .map(String::trim)
+                .filter(v -> !v.isBlank())
+                .distinct()
+                .toList();
     }
 
     private boolean hasPassword(UserEntity user) {

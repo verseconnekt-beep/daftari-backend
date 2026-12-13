@@ -10,5 +10,4 @@ public class TiaraConnectSmsRequest {
     private String to;
     private String message;
     private String refId;
-    private int messageType;
 }

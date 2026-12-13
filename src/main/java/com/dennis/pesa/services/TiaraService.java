@@ -16,10 +16,10 @@ import java.util.UUID;
 public class TiaraService {
     private final TiaraConnectClient tiaraConnectClient;
 
-    @Value("${tiara.api-key:}")
+    @Value("${tiara.api-key:eyJhbGciOiJIUzUxMiJ9.eyJzdWIiOiI3NTIiLCJvaWQiOjc1MiwidWlkIjoiMzkzNjhmY2MtMWE1NC00ZDI3LWIzNGQtOTMxYzcyMTZiNDQ4IiwiYXBpZCI6ODgyLCJpYXQiOjE3ODg3Njk2MzcsImV4cCI6MjEyODc2OTYzN30.tffEVjiEitf0KIQ5pD_7Cktth6zHLrwyvSxa3yRLUueCBD49OS0_OONytYkwOls07eJEK_3JQcZ6eqNAu2_gTA}")
     private String apiKey;
 
-    @Value("${tiara.sender-id:CONNECT}")
+    @Value("${tiara.sender-id:TIARA}")
     private String senderId;
 
     public TiaraConnectSmsResponse sendOtp(String phoneNumber, String otp, int expiresInMinutes) {
@@ -42,7 +42,6 @@ public class TiaraService {
                 .to(phoneNumber)
                 .message(message)
                 .refId(UUID.randomUUID().toString())
-                .messageType(1)
                 .build();
 
         log.info("Calling Tiara Connect API [number={}, sender={}]", phoneNumber, senderId);

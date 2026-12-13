@@ -32,13 +32,13 @@ public class CustomUserDetailsService implements UserDetailsService {
 
     @Override
     public UserDetails loadUserByUsername(String username) throws UsernameNotFoundException {
-        log.debug("Loading user details by username/email: {}", username);
-        UserEntity user = userRepository.findByEmail(username)
+        log.debug("Loading user details by phone number: {}", username);
+        UserEntity user = userRepository.findByPhoneNumber(username)
                 .orElseThrow(() -> new NotFoundException("User not found"));
 
         log.debug("User details loaded: userId={}, rolesCount={}", user.getId(), user.getRoles() == null ? 0 : user.getRoles().size());
 
-        return new User(user.getEmail(), user.getPassword() != null ? user.getPassword() : "", mapRolesToAuthorities(user.getRoles()));
+        return new User(user.getPhoneNumber(), user.getPassword() != null ? user.getPassword() : "", mapRolesToAuthorities(user.getRoles()));
     }
 
     private Collection<GrantedAuthority> mapRolesToAuthorities(List<Roles> roles) {

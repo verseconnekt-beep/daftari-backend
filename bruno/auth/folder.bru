@@ -1,0 +1,15 @@
+meta {
+  name: auth
+  seq: 1
+}
+
+docs {
+  # Authentication
+
+  Phone-based authentication using SMS verification codes sent through Tiara Connect.
+
+  Registration flow:
+  1. Register with phone number + payment channels array + business info
+  2. Verify OTP
+  3. Set 4-digit PIN (returns same token payload as login)
+}

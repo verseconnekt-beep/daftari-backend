@@ -1,0 +1,5 @@
+2026-12-01T07:30:52.807+03:00  INFO 291721 --- [daftari] [SpringApplicationShutdownHook] o.s.boot.tomcat.GracefulShutdown         : Commencing graceful shutdown. Waiting for active requests to complete
+2026-12-01T07:30:52.920+03:00  INFO 291721 --- [daftari] [tomcat-shutdown] o.s.boot.tomcat.GracefulShutdown         : Graceful shutdown complete
+2026-12-01T07:30:53.271+03:00  INFO 291721 --- [daftari] [SpringApplicationShutdownHook] j.LocalContainerEntityManagerFactoryBean : Closing JPA EntityManagerFactory for persistence unit 'default'
+2026-12-01T07:30:53.316+03:00  INFO 291721 --- [daftari] [SpringApplicationShutdownHook] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Shutdown initiated...
+2026-12-01T07:30:53.333+03:00  INFO 291721 --- [daftari] [SpringApplicationShutdownHook] com.zaxxer.hikari.HikariDataSource       : HikariPool-1 - Shutdown completed.

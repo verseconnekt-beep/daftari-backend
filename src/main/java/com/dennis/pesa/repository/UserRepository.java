@@ -8,6 +8,12 @@ import java.util.Optional;
 public interface UserRepository extends JpaRepository<UserEntity, Integer> {
     Optional<UserEntity> findByEmail(String email);
 
+    Optional<UserEntity> findByPhoneNumber(String phoneNumber);
+
+    Optional<UserEntity> findByPhoneNumberOrEmail(String phoneNumber, String email);
+
     Boolean existsByEmail(String email);
+
+    Boolean existsByPhoneNumber(String phoneNumber);
 
 }

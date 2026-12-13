@@ -15,8 +15,11 @@ import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 @Service
 @Slf4j
@@ -27,7 +30,7 @@ public class BusinessBootstrapService {
     private final AccountRepository accountRepository;
     private final CategoryRepository categoryRepository;
 
-    public void ensureDefaultBusinessSetup(UserEntity owner, String businessName, String businessType) {
+    public void ensureDefaultBusinessSetup(UserEntity owner, String businessName, String businessType, List<String> paymentChannels) {
         if (businessRepository.existsByOwnerId(owner.getId())) {
             log.debug("Business bootstrap skipped: ownerId={} already has business", owner.getId());
             return;
@@ -36,13 +39,14 @@ public class BusinessBootstrapService {
         log.info("Business bootstrap started: ownerId={}, businessName={}, businessType={}",
                 owner.getId(), businessName, businessType);
 
-        Business business = createBusiness(owner, businessName, businessType);
+        Business business = createBusiness(owner, businessName, businessType, paymentChannels);
         Map<String, Account> accounts = seedDefaultAccounts(business);
         seedDefaultCategories(business, accounts);
         log.info("Business bootstrap completed: businessId={}, ownerId={}", business.getId(), owner.getId());
     }
 
-    private Business createBusiness(UserEntity owner, String businessName, String businessType) {
+    private Business createBusiness(UserEntity owner, String businessName, String businessType, List<String> paymentChannels) {
+        Set<String> channels = normalizeChannels(paymentChannels);
         Business business = new Business();
         business.setOwner(owner);
         business.setBusinessName(businessName.trim());
@@ -50,12 +54,27 @@ public class BusinessBootstrapService {
         business.setCurrency("KES");
         business.setTaxEnabled(Boolean.FALSE);
         business.setTaxRate(new BigDecimal("16.00"));
-        business.setMpesaEnabled(Boolean.TRUE);
-        business.setBankSmsEnabled(Boolean.TRUE);
-        business.setCashEnabled(Boolean.TRUE);
+        business.setMpesaEnabled(channels.contains("MPESA"));
+        business.setBankSmsEnabled(channels.contains("BANK_SMS"));
+        business.setCashEnabled(channels.contains("CASH"));
         business.setBackupEnabled(Boolean.TRUE);
         business.setBackupEncryptionKey(null);
         return businessRepository.save(business);
+    }
+
+    private Set<String> normalizeChannels(List<String> paymentChannels) {
+        if (paymentChannels == null || paymentChannels.isEmpty()) {
+            throw new IllegalArgumentException("At least one payment channel is required");
+        }
+
+        //        Set<String> allowed = Set.of("MPESA", "BANK_SMS", "CASH");
+//        if (!allowed.containsAll(channels)) {
+//            throw new IllegalArgumentException("Payment channels must be from: MPESA, BANK_SMS, CASH");
+//        }
+        return paymentChannels.stream()
+                .map(String::trim)
+                .map(String::toUpperCase)
+                .collect(Collectors.toSet());
     }
 
     private Map<String, Account> seedDefaultAccounts(Business business) {

@@ -1,20 +1,19 @@
 meta {
-  name: Set Password
+  name: Login
   type: http
-  seq: 3
+  seq: 4
 }
 
 post {
-  url: {{host}}/auth/set-password
+  url: {{host}}/auth/login
   body: json
   auth: none
 }
 
 body:json {
   {
-    "registrationToken": "{{registrationToken}}",
-    "password": "password",
-    "confirmPassword": "password"
+    "phoneNumber": "254712345678",
+    "pin": "1234"
   }
 }
 
