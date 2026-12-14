@@ -14,7 +14,7 @@ RELEASES_DIR="/home/pipeline/releases/daftari"
 DEPLOY_BIN="/home/pipeline/production/daftari/daftari"
 SERVICE_NAME="daftari"
 BINARY_NAME="daftari-${COMMIT_HASH}.jar"
-declare -a PORTS=("7010")
+declare -a PORTS=("7110")
 
 # Check if the binary exists
 if [ ! -f "${RELEASES_DIR}/${BINARY_NAME}" ]; then

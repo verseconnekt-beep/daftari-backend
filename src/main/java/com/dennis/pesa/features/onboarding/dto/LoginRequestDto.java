@@ -6,7 +6,7 @@ import lombok.Data;
 
 @Data
 public class LoginRequestDto {
-    @NotBlank(message = "Phone number is required")
+    @NotBlank(message = "Phone number is required.")
     @Pattern(regexp = "^\\+?[0-9]{9,15}$", message = "Phone number is invalid")
     private String phoneNumber;
 
